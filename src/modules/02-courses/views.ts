@@ -281,6 +281,8 @@ export function enrollPage(base: string, courses: Course[]): string {
         <h3>${escapeHtml(c.code)}: ${escapeHtml(c.title)}</h3>
         <p>Enrolled: ${c.enrollments.length} / ${c.capacity} · Waitlisted: ${c.waitlist.length}</p>
         <form method="POST" action="${base}/${c.id}/enroll">
+         <label>First name<br /><input type="text" name="firstName" required /></label>
+          <label>Last name<br /><input type="text" name="lastName" required /></label>
           <label>Student ID<br /><input type="text" name="studentId" required /></label>
           <button type="submit">Enroll</button>
         </form>

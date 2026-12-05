@@ -29,6 +29,8 @@ const instructors: Instructor[] = [
   { id: 'inst-3', name: 'Prof. Grace Hopper' },
 ]
 
+//ensures student is 7 numbers
+const STUDENT_ID_PATTERN = /^\d{7}$/
 // ---- Database Helper Stuff ----
 
 // SQLite is a bit annoying. It stores booleans as 0/1 and it doesn't know what 
@@ -227,13 +229,27 @@ export default defineModule({
     set.status = 404
     return notFoundPage(base)
   }
-
   const form = await request.formData()
   const studentId = String(form.get('studentId') ?? '').trim()
+  const firstName = String(form.get('firstName') ?? '').trim()
+  const lastName = String(form.get('lastName') ?? '').trim()
 
-  if (!studentId) {
+
+ if (!firstName) {
+    set.status = 400
+    return notFoundPage(base, 'First name is required')
+  }
+  if (!lastName) {
+    set.status = 400
+    return notFoundPage(base, 'Last name is required')
+  } 
+ if (!studentId) {
     set.status = 400
     return notFoundPage(base, 'Student ID is required')
+  }  
+  if (!STUDENT_ID_PATTERN.test(studentId)) {
+    set.status = 400
+    return notFoundPage(base, 'Student ID must be exactly 7 digits (numbers only)')
   }
   if (course.enrollments.includes(studentId)) {
     set.status = 404

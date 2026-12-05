@@ -414,3 +414,78 @@ test('Leave-waitlist on an enrolled student returns 404', async () => {
     const response = await postForm(`/${id}/leave-waitlist`, { studentId: 'a' })
     expect(response.status).toBe(404)
 })
+
+//student names
+const enrollNamed = (id: string, studentId: string, firstName: string, lastName: string) =>
+    postForm(`/${id}/enroll`, { studentId, firstName, lastName })
+
+type NameRow = { first_name: string; last_name: string } | null
+
+test('Enrolling stores the first and last name', async () => {
+    await enrollNamed('1', 's-100', 'Ada', 'Byron')
+    const row = db
+        .prepare('SELECT first_name, last_name FROM enrollments WHERE course_id = ? AND student_id = ?')
+        .get('1', 's-100') as NameRow
+    expect(row?.first_name).toBe('Ada')
+    expect(row?.last_name).toBe('Byron')
+})
+
+test('Waitlisted students keep their names too', async () => {
+    const id = await makeTinyCourse('NM101')
+    await enrollNamed(id, 'a', 'Seat', 'Holder')
+    await enrollNamed(id, 'b', 'Grace', 'Hopper')
+    const row = db
+        .prepare('SELECT first_name, last_name FROM waitlist WHERE course_id = ? AND student_id = ?')
+        .get(id, 'b') as NameRow
+    expect(row?.first_name).toBe('Grace')
+    expect(row?.last_name).toBe('Hopper')
+})
+
+test('Promotion from the waitlist keeps the names', async () => {
+    const id = await makeTinyCourse('NM102')
+    await enrollNamed(id, 'a', 'Seat', 'Holder')
+    await enrollNamed(id, 'b', 'Grace', 'Hopper')
+    await postForm(`/${id}/unenroll`, { studentId: 'a' })
+    const row = db
+        .prepare('SELECT first_name, last_name FROM enrollments WHERE course_id = ? AND student_id = ?')
+        .get(id, 'b') as NameRow
+    expect(row?.first_name).toBe('Grace')
+    expect(row?.last_name).toBe('Hopper')
+})
+
+test('Enrolling without a first or last name is rejected', async () => {
+    const noFirst = await enrollNamed('1', 's-1', '', 'Lee')
+    expect(noFirst.status).toBe(400)
+    expect(await noFirst.text()).toContain('First name is required')
+
+    const noLast = await enrollNamed('1', 's-1', 'Sam', '')
+    expect(noLast.status).toBe(400)
+    expect(await noLast.text()).toContain('Last name is required')
+
+    expect((await getCourse('1'))?.enrollments).toEqual([])
+})
+
+// ---- Student ID format ----
+
+test('Student ID must be exactly 7 digits', async () => {
+    for (const bad of ['123456', '12345678', '12345a7', '123-4567', '123 4567']) {
+        const response = await postForm('/1/enroll', {
+            studentId: bad,
+            firstName: 'Sam',
+            lastName: 'Lee',
+        })
+        expect(response.status).toBe(400)
+        expect(await response.text()).toContain('exactly 7 digits')
+    }
+    expect((await getCourse('1'))?.enrollments).toEqual([])
+})
+
+test('A valid 7-digit student ID is accepted', async () => {
+    const response = await postForm('/1/enroll', {
+        studentId: '8012345',
+        firstName: 'Sam',
+        lastName: 'Lee',
+    })
+    expect(response.status).toBe(200)
+    expect((await getCourse('1'))?.enrollments).toEqual(['8012345'])
+})
